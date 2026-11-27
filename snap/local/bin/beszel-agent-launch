@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+. "$SNAP/bin/beszel-env"
+load_env "$SNAP_COMMON/agent.env"
+
+BESZEL_AGENT_DATA_DIR="${BESZEL_AGENT_DATA_DIR:-${DATA_DIR:-$SNAP_COMMON/beszel_agent_data}}"
+export BESZEL_AGENT_DATA_DIR
+# Inside the snap / is the base snap; the host root is /var/lib/snapd/hostfs.
+export HOST_PROC_MOUNTINFO=/proc/self/mountinfo
+export FILESYSTEM="${FILESYSTEM:-/var/lib/snapd/hostfs}"
+
+BESZEL_AGENT_LISTEN="$(snapctl get agent-listen)"
+export BESZEL_AGENT_LISTEN
+for option in KEY=agent-key HUB_URL=agent-hub-url; do
+  value="$(snapctl get "${option#*=}")"
+  [ -z "$value" ] || export "BESZEL_AGENT_${option%%=*}=$value"
+done
+
+mkdir -p "$BESZEL_AGENT_DATA_DIR"
+cd "$BESZEL_AGENT_DATA_DIR"
+exec "$SNAP/bin/beszel-agent"

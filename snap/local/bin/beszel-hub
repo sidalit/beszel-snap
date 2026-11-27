@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+. "$SNAP/bin/beszel-env"
+load_env "$SNAP_COMMON/hub.env"
+
+cd "$SNAP_COMMON"
+exec "$SNAP/bin/beszel-cli" serve --http="$(snapctl get hub-address)"

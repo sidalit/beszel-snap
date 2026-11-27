@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+snapctl set hub-address=127.0.0.1:8090 agent-listen=127.0.0.1:45876
+
+umask 077
+for service in hub agent; do
+  [ -e "$SNAP_COMMON/$service.env" ] || : > "$SNAP_COMMON/$service.env"
+  chmod 600 "$SNAP_COMMON/$service.env"
+done

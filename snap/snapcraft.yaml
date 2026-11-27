@@ -1,0 +1,123 @@
+name: beszel
+base: core26
+version: '0.21.2'
+title: Beszel
+icon: snap/gui/beszel.png
+summary: Lightweight server monitoring with history, alerts and Docker stats
+description: |
+  Beszel is a lightweight server monitoring platform. The hub is a web
+  application that collects CPU, memory, disk, network, temperature, GPU
+  and container statistics from agents, keeps their history and sends
+  alerts. The agent runs on each monitored machine.
+
+  The hub starts on http://127.0.0.1:8090; open it and create the first
+  account. The agent is installed disabled. To monitor this machine, copy
+  the public key shown when adding a system in the hub, then:
+
+     sudo snap set beszel agent-key='ssh-ed25519 AAAA...'
+     sudo snap connect beszel:system-observe
+     sudo snap connect beszel:hardware-observe
+     sudo snap connect beszel:mount-observe
+     sudo snap connect beszel:network-observe
+     sudo snap start --enable beszel.agent
+
+  Add the system with host 127.0.0.1 and port 45876. Container statistics
+  need Docker Engine and sudo snap connect beszel:docker.
+license: MIT
+grade: stable
+confinement: strict
+website: https://beszel.dev
+source-code:
+  - https://github.com/henrygd/beszel
+  - https://github.com/sidalit/beszel-snap
+issues:
+  - https://github.com/henrygd/beszel/issues
+  - https://github.com/sidalit/beszel-snap/issues
+contact: https://github.com/sidalit/beszel-snap/issues
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  beszel:
+    command: bin/beszel-cli
+    plugs: [network]
+
+  hub:
+    command: bin/beszel-hub
+    daemon: simple
+    restart-condition: on-failure
+    plugs:
+      - network
+      - network-bind
+
+  agent:
+    command: bin/beszel-agent-launch
+    daemon: simple
+    install-mode: disable
+    restart-condition: on-failure
+    restart-delay: 10s
+    plugs:
+      - network
+      - network-bind
+      - system-observe
+      - hardware-observe
+      - mount-observe
+      - network-observe
+      - docker
+
+parts:
+  bun:
+    plugin: nil
+    build-packages:
+      - curl
+      - unzip
+    override-build: |
+      version=1.4.3
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64) arch=x64-baseline sum=1fc2edac843102909e3a1be1d8d9802cc6071cf074e67e88231f4ffe0f8b397b ;;
+        arm64) arch=aarch64 sum=efa9813da5ed72423bf847f916e8d2c47c0d776add972354026a75e10da9aa21 ;;
+        *) echo "unsupported architecture $CRAFT_ARCH_BUILD_FOR" >&2; exit 1 ;;
+      esac
+      zip="bun-linux-$arch.zip"
+      curl -fsSLo "$zip" "https://github.com/oven-sh/bun/releases/download/bun-v$version/$zip"
+      echo "$sum  $zip" | sha256sum -c -
+      unzip -q -o "$zip"
+      install -Dm755 "bun-linux-$arch/bun" "$CRAFT_PART_INSTALL/bin/bun"
+    prime:
+      - -*
+
+  beszel:
+    after:
+      - bun
+    plugin: nil
+    source: https://github.com/henrygd/beszel.git
+    source-tag: v$SNAPCRAFT_PROJECT_VERSION
+    source-depth: 1
+    build-snaps:
+      - go/1.27/stable
+      - node/24/stable
+    build-packages:
+      - patch
+    build-environment:
+      - CGO_ENABLED: '0'
+      - GOTOOLCHAIN: local
+    override-pull: |
+      craftctl default
+      patch -p1 < "$CRAFT_PROJECT_DIR/snap/patches/systemd-list-units.patch"
+    override-build: |
+      export PATH="$CRAFT_STAGE/bin:$PATH"
+      bun install --frozen-lockfile --cwd ./internal/site
+      bun run --cwd ./internal/site build
+
+      install -d "$CRAFT_PART_INSTALL/bin"
+      go build -mod=readonly -tags no_self_update -trimpath -buildvcs=false -ldflags "-s -w" \
+        -o "$CRAFT_PART_INSTALL/bin/beszel" ./internal/cmd/hub
+      go build -mod=readonly -tags no_self_update -trimpath -buildvcs=false -ldflags "-s -w" \
+        -o "$CRAFT_PART_INSTALL/bin/beszel-agent" ./internal/cmd/agent
+      install -Dm644 LICENSE "$CRAFT_PART_INSTALL/share/doc/beszel/LICENSE"
+
+  scripts:
+    plugin: dump
+    source: snap/local

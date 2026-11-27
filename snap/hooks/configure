@@ -1,0 +1,52 @@
+#!/bin/sh
+set -eu
+
+[ -n "$(snapctl get hub-address)" ] || snapctl set hub-address=127.0.0.1:8090
+[ -n "$(snapctl get agent-listen)" ] || snapctl set agent-listen=127.0.0.1:45876
+
+is_address() {
+  printf '%s\n' "$1" | grep -Eq '^([A-Za-z0-9][A-Za-z0-9.-]*|\[[0-9A-Fa-f:.]+\])?:[0-9]{1,5}$' &&
+    [ "${1##*:}" -ge 1 ] && [ "${1##*:}" -le 65535 ]
+}
+
+address="$(snapctl get hub-address)"
+if ! is_address "$address"; then
+  echo 'hub-address must be host:port, [IPv6]:port or :port, with a port between 1 and 65535' >&2
+  exit 1
+fi
+
+listen="$(snapctl get agent-listen)"
+case "$listen" in
+  */../* | */.. | *[![:graph:]]*) valid=false ;;
+  "$SNAP_COMMON"/?*) valid=true ;;
+  /*) valid=false ;;
+  *:*) is_address "$listen" && valid=true || valid=false ;;
+  *) is_address ":$listen" && valid=true || valid=false ;;
+esac
+if [ "$valid" != true ]; then
+  echo "agent-listen must be a port, host:port, [IPv6]:port or a socket path under $SNAP_COMMON" >&2
+  exit 1
+fi
+
+key="$(snapctl get agent-key)"
+if [ -n "$key" ] && printf '%s\n' "$key" |
+  grep -Evq '^[[:space:]]*(#.*)?$|^(ssh|ecdsa|sk)-[A-Za-z0-9@.-]+ [A-Za-z0-9+/]+=*( .*)?$'; then
+  echo 'agent-key must be one or more SSH public keys, such as ssh-ed25519 AAAA...' >&2
+  exit 1
+fi
+
+case "$(snapctl get agent-hub-url)" in
+  *[![:graph:]]*) valid=false ;;
+  '' | http://?* | https://?*) valid=true ;;
+  *) valid=false ;;
+esac
+if [ "$valid" != true ]; then
+  echo 'agent-hub-url must start with http:// or https://' >&2
+  exit 1
+fi
+
+for service in hub agent; do
+  if snapctl services "$SNAP_INSTANCE_NAME.$service" | grep -qwE 'enabled|active'; then
+    snapctl restart "$SNAP_INSTANCE_NAME.$service"
+  fi
+done

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+umask 077
+exec "$SNAP/bin/beszel" --dir="$SNAP_COMMON/beszel_data" "$@"
