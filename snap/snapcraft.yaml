@@ -42,7 +42,8 @@ platforms:
 apps:
   beszel:
     command: bin/beszel-cli
-    plugs: [network]
+    plugs:
+      - network
 
   hub:
     command: bin/beszel-hub
