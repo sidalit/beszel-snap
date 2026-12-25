@@ -6,23 +6,49 @@ icon: snap/gui/beszel.png
 summary: Lightweight server monitoring with history, alerts and Docker stats
 description: |
   Beszel is a lightweight server monitoring platform. The hub is a web
-  application that collects CPU, memory, disk, network, temperature, GPU
-  and container statistics from agents, keeps their history and sends
-  alerts. The agent runs on each monitored machine.
+  application that collects CPU, memory, disk, network, temperature, GPU and
+  container statistics from agents, keeps their history and sends alerts. The
+  agent runs on each monitored machine.
 
-  The hub starts on http://127.0.0.1:8090; open it and create the first
-  account. The agent is installed disabled. To monitor this machine, copy
-  the public key shown when adding a system in the hub, then:
+  **Requirements**
+
+  Container statistics need Docker Engine, installed separately.
+
+  **Getting started**
+
+  The hub starts after installation on `http://127.0.0.1:8090`. Open it and
+  create the first account.
+
+  The agent is installed disabled. To monitor this machine, choose Add System
+  in the hub and copy the public key. Connect the agent as shown below, then
+  run:
 
      sudo snap set beszel agent-key='ssh-ed25519 AAAA...'
+     sudo snap start --enable beszel.agent
+
+  Add the system with host `127.0.0.1` and port `45876`.
+
+  **Settings**
+
+  To open the hub to your network, after creating your account:
+
+     sudo snap set beszel hub-address=0.0.0.0:8090
+
+  The hub keeps its data in /var/snap/beszel/common/beszel_data.
+
+  **Access**
+
+  To let the agent read the statistics of this machine, run:
+
      sudo snap connect beszel:system-observe
      sudo snap connect beszel:hardware-observe
      sudo snap connect beszel:mount-observe
      sudo snap connect beszel:network-observe
-     sudo snap start --enable beszel.agent
 
-  Add the system with host 127.0.0.1 and port 45876. Container statistics
-  need Docker Engine and sudo snap connect beszel:docker.
+  For container statistics, run the command below. It gives the agent full
+  access to Docker.
+
+     sudo snap connect beszel:docker
 license: MIT
 grade: stable
 confinement: strict
