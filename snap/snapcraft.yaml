@@ -1,6 +1,6 @@
 name: beszel
 base: core26
-version: '0.21.2'
+version: '0.22.0'
 title: Beszel
 icon: snap/gui/beszel.png
 summary: Lightweight server monitoring with history, alerts and Docker stats
